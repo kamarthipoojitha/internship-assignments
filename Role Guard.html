@@ -2,175 +2,97 @@
 <html lang="en">
 <head>
     <meta charset="UTF-8">
-    <title>Secure Login System</title>
-
-    <!-- CryptoJS for hashing -->
-    <script src="https://cdnjs.cloudflare.com/ajax/libs/crypto-js/4.1.1/crypto-js.min.js"></script>
-
+    <title>Role Guard Demo</title>
     <style>
         body { font-family: Arial; text-align: center; }
         .hidden { display: none; }
-        input, button { padding: 10px; margin: 5px; }
+        button { margin: 10px; padding: 10px; }
     </style>
 </head>
 <body>
 
-<h1>🔐 Secure Login (JWT + Hash)</h1>
+<h1>Role Guard System</h1>
 
-<!-- Signup -->
-<div id="signupPage">
-    <h2>Signup</h2>
-    <input id="signupUser" placeholder="Username"><br>
-    <input id="signupPass" type="password" placeholder="Password"><br>
-    <button onclick="signup()">Signup</button>
-    <p>Already have an account? <button onclick="showPage('loginPage')">Login</button></p>
-</div>
-
-<!-- Login -->
-<div id="loginPage" class="hidden">
+<!-- Login Section -->
+<div id="loginPage">
     <h2>Login</h2>
-    <input id="loginUser" placeholder="Username"><br>
-    <input id="loginPass" type="password" placeholder="Password"><br>
-    <button onclick="login()">Login</button>
-    <p>No account? <button onclick="showPage('signupPage')">Signup</button></p>
+    <button onclick="login('admin')">Login as Admin</button>
+    <button onclick="login('user')">Login as User</button>
 </div>
 
-<!-- Dashboard -->
-<div id="dashboard" class="hidden">
-    <h2>Dashboard</h2>
-    <p id="welcome"></p>
+<!-- Home Page -->
+<div id="homePage" class="hidden">
+    <h2>Home Page</h2>
+    <p id="welcomeText"></p>
+
+    <button onclick="goTo('adminPage')">Go to Admin Page</button>
+    <button onclick="goTo('userPage')">Go to User Page</button>
     <button onclick="logout()">Logout</button>
 </div>
 
+<!-- Admin Page -->
+<div id="adminPage" class="hidden">
+    <h2>Admin Page</h2>
+    <p>Only Admin can see this.</p>
+    <button onclick="goTo('homePage')">Back</button>
+</div>
+
+<!-- User Page -->
+<div id="userPage" class="hidden">
+    <h2>User Page</h2>
+    <p>Both Admin & User can see this.</p>
+    <button onclick="goTo('homePage')">Back</button>
+</div>
+
 <script>
-/* =========================
-   🔹 DATABASE (Simulated)
-========================= */
-let users = JSON.parse(localStorage.getItem("users")) || [];
-
-/* =========================
-   🔹 HASH FUNCTION
-========================= */
-function hashPassword(password) {
-    return CryptoJS.SHA256(password).toString();
-}
-
-/* =========================
-   🔹 JWT FUNCTIONS
-========================= */
-
-// Create fake JWT
-function generateToken(payload) {
-    const header = btoa(JSON.stringify({ alg: "HS256", typ: "JWT" }));
-    const body = btoa(JSON.stringify(payload));
-    const signature = btoa(header + "." + body + "secretKey");
-
-    return `${header}.${body}.${signature}`;
-}
-
-// Verify JWT
-function verifyToken(token) {
-    try {
-        const parts = token.split(".");
-        const payload = JSON.parse(atob(parts[1]));
-        return payload;
-    } catch {
-        return null;
+    function login(role) {
+        localStorage.setItem("role", role);
+        showPage("homePage");
+        document.getElementById("welcomeText").innerText = "Logged in as: " + role;
     }
-}
 
-/* =========================
-   🔹 AUTH FUNCTIONS
-========================= */
-
-// Signup
-function signup() {
-    const username = document.getElementById("signupUser").value;
-    const password = document.getElementById("signupPass").value;
-
-    if (!username || !password) return alert("Fill all fields");
-
-    const hashed = hashPassword(password);
-
-    users.push({ username, password: hashed });
-    localStorage.setItem("users", JSON.stringify(users));
-
-    alert("Signup successful!");
-    showPage("loginPage");
-}
-
-// Login
-function login() {
-    const username = document.getElementById("loginUser").value;
-    const password = document.getElementById("loginPass").value;
-
-    const hashed = hashPassword(password);
-
-    const user = users.find(u => u.username === username && u.password === hashed);
-
-    if (!user) return alert("Invalid credentials");
-
-    const token = generateToken({ username });
-    localStorage.setItem("token", token);
-
-    loadDashboard();
-}
-
-// Logout
-function logout() {
-    localStorage.removeItem("token");
-    showPage("loginPage");
-}
-
-/* =========================
-   🔹 PROTECTED ROUTE
-========================= */
-
-function loadDashboard() {
-    const token = localStorage.getItem("token");
-
-    if (!token) {
-        alert("Unauthorized!");
+    function logout() {
+        localStorage.removeItem("role");
         showPage("loginPage");
-        return;
     }
 
-    const data = verifyToken(token);
-
-    if (!data) {
-        alert("Invalid token!");
-        showPage("loginPage");
-        return;
+    function getRole() {
+        return localStorage.getItem("role");
     }
 
-    document.getElementById("welcome").innerText =
-        "Welcome, " + data.username;
-
-    showPage("dashboard");
-}
-
-/* =========================
-   🔹 UI CONTROL
-========================= */
-
-function showPage(pageId) {
-    document.querySelectorAll("div").forEach(div => div.classList.add("hidden"));
-    document.getElementById(pageId).classList.remove("hidden");
-}
-
-/* =========================
-   🔹 AUTO LOGIN
-========================= */
-
-window.onload = function () {
-    const token = localStorage.getItem("token");
-
-    if (token) {
-        loadDashboard();
-    } else {
-        showPage("signupPage");
+    function showPage(pageId) {
+        document.querySelectorAll("div").forEach(div => div.classList.add("hidden"));
+        document.getElementById(pageId).classList.remove("hidden");
     }
-};
+
+    function goTo(page) {
+        const role = getRole();
+
+        // Route Guard Logic
+        if (page === "adminPage" && role !== "admin") {
+            alert("Access Denied! Admins only.");
+            return;
+        }
+
+        if (!role) {
+            alert("Please login first!");
+            showPage("loginPage");
+            return;
+        }
+
+        showPage(page);
+    }
+
+    // Auto-login check
+    window.onload = function () {
+        const role = getRole();
+        if (role) {
+            showPage("homePage");
+            document.getElementById("welcomeText").innerText = "Logged in as: " + role;
+        } else {
+            showPage("loginPage");
+        }
+    }
 </script>
 
 </body>
